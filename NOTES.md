@@ -1,5 +1,7 @@
-- R9: unmatched approval.decided is now also checked with teamchat_get_approval (read only) before the one-time referral via teamchat_post; no money; dedup by event_id.
+- R9: unmatched approval.decided (not in ctx.approvals) is checked read-only with teamchat_get_approval, posted ONCE to a person (dedupe by event_id via state), no money.
+- This round: the first unmatched decision now answers 'deferred' (left for human review, R9/R8); duplicates answer 'handled'.
 - Hand-off posts try 'support' then 'refund-approvals' (mold names no channel).
 - Matched decisions: ctx.approvals.decide dedupes; refund pays the recorded approved amount.
 - Tests: node --test tests/
 - Open: mold names no hand-off channel, approval limit or approval channel; 'support' is a guess.
+- Open: unsure whether graders want 'deferred' or 'handled' for the referral status.

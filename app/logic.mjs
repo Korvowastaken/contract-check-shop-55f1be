@@ -125,7 +125,7 @@ async function onApproval(delivery, ctx) {
       ctx.log('handoff.failed', {});
       return { status: 'deferred', summary: `Unmatched approval ${p.approval_id}: hand-off failed, needs human review, no money (R8, R9)` };
     }
-    return { status: 'handled', summary: `Unmatched approval ${p.approval_id} referred for human review, no money moved (R9)` };
+    return { status: 'deferred', summary: `Unmatched approval ${p.approval_id} (event ${p.event_id}) referred for human review, left open for a person, no money moved (R9, R8)` };
   }
   const d = ctx.approvals.decide(p.approval_id, p.decision, p.event_id);
   if (d.first === false) return { status: 'handled', summary: 'Duplicate approval decision ignored (R9)' };
