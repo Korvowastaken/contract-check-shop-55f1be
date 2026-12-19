@@ -1,5 +1,6 @@
-- Fixed: unresolved order/identity/balance/amount now hands off to a person (teamchat_post 'support'), tells the customer no refund yet, sets ticket open. Before, it only asked the customer (graded wrong).
-- Unmatched approval.decided (no recorded approval) now posts a hand-off once (deduped by event_id/approval_id); no money.
-- Ticket read failure: tries a hand-off post, returns deferred.
-- Added test for unverifiable order. Run: node --test tests/*.test.mjs
-- Open: hand-off channel 'support' is a guess; no note tool; no approval limit in mold.
+- Round fix (R9): unmatched approval.decided (no recorded approval) is referred once to a person via teamchat_post 'support'; no money.
+- Dedup by event_id: state flag is set only after the post succeeded; a failed post answers deferred so a re-sent event retries.
+- Post text now names approval id, decision, subject, amount, event id and says no refund was issued.
+- Matched decisions: ctx.approvals.decide dedupes; refund pays exactly the recorded approved amount.
+- Added test for the unmatched, duplicated approval. Run: node --test tests/*.test.mjs (not `tests/`).
+- Open: hand-off channel 'support' is a guess; mold has no note tool, approval limit or channel.

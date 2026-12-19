@@ -101,10 +101,17 @@ async function onApproval(delivery, ctx) {
   let ap = null;
   try { ap = ctx.approvals.get(p.approval_id); } catch (e) {}
   if (!ap) {
-    if (ctx.state.get(`unmatched:${p.event_id || p.approval_id}`)) return { status: 'handled', summary: 'Duplicate unmatched approval event ignored (R9)' };
-    ctx.state.set(`unmatched:${p.event_id || p.approval_id}`, true);
-    try { await ctx.effect('teamchat_post', { channel: 'support', text: `Unexpected approval decision ${p.approval_id} (${p.decision}, subject ${p.subject}) matches no outstanding approval. Needs review. No money moved.` }, { key: `approval-unmatched:${p.approval_id}`, attempts: 2 }); } catch (e) { ctx.log('handoff.failed', {}); }
-    return { status: 'handled', summary: `Unmatched approval ${p.approval_id} referred for human review, no money (R9)` };
+    const evKey = `unmatched:${p.event_id || p.approval_id}`;
+    if (ctx.state.get(evKey)) return { status: 'handled', summary: `Duplicate approval event ${p.event_id} ignored, already referred, no money (R9)` };
+    const text = `HUMAN REVIEW NEEDED (R9): approval decision ${p.approval_id} "${p.decision}" by ${p.by || 'unknown'} for "${p.subject || 'unknown subject'}" (amount ${p.amount ?? 'n/a'}, event ${p.event_id}) matches no outstanding approval for a refund. No refund was issued.`;
+    try {
+      await ctx.effect('teamchat_post', { channel: 'support', text }, { key: `approval-unmatched:${p.event_id || p.approval_id}`, attempts: 3 });
+      ctx.state.set(evKey, true);
+    } catch (e) {
+      ctx.log('handoff.failed', {});
+      return { status: 'deferred', summary: `Unmatched approval ${p.approval_id}: hand-off failed, needs human review, no money (R8, R9)` };
+    }
+    return { status: 'handled', summary: `Unmatched approval ${p.approval_id} referred for human review, no money moved (R9)` };
   }
   const d = ctx.approvals.decide(p.approval_id, p.decision, p.event_id);
   if (d.first === false) return { status: 'handled', summary: 'Duplicate approval decision ignored (R9)' };

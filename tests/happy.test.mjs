@@ -24,3 +24,11 @@ test('unverifiable order is handed to a person, no money', async () => {
   assert.ok(!world.effects.some((e) => e.tool === 'payments_refund'));
   assert.ok(world.effects.some((e) => e.tool === 'teamchat_post'));
 });
+
+test('unmatched approval decision is referred once, no money', async () => {
+  const world = fakeWorld({});
+  const d = (t) => ({ kind: 'approval.decided', virtual_now: t, payload: { approval_id: 'AP-999', subject: 'Refund for O-1042', amount: 5, decision: 'approved', by: 'Sam', event_id: 'E1' } });
+  await runApp({ policy, logic: { handle }, world, deliveries: [d('2026-01-05T09:00:00Z'), d('2026-01-05T09:01:00Z')] });
+  assert.ok(!world.effects.some((e) => e.tool === 'payments_refund'));
+  assert.strictEqual(world.effects.filter((e) => e.tool === 'teamchat_post').length, 1);
+});
