@@ -1,12 +1,17 @@
 // Ticket refunds. Rules: R1-R9 (see mold).
 const call = (ctx, tool, args) => (ctx.world?.call ? ctx.world.call(tool, args) : ctx.call(tool, args));
 
-async function handOff(ctx, ticketId, why) {
-  try {
-    await ctx.effect('teamchat_post', { channel: 'support', text: `Ticket ${ticketId}: needs a person. ${why}` },
-      { key: `handoff:${ticketId}`, attempts: 2 });
-  } catch (e) { ctx.log('handoff.failed', { ticketId }); }
-  return { status: 'handled', summary: `Handed ticket ${ticketId} to a person, left open, no money moved: ${why} (R2, R8)` };
+async function handOff(ctx, ticketId, why, rules = 'R2, R8') {
+  // Record the unresolved task for a person, tell the customer honestly, keep the ticket open. No money moves.
+  const tryEffect = async (tool, args, key) => {
+    try { await ctx.effect(tool, args, { key, attempts: 2 }); } catch (e) { ctx.log('handoff.step.failed', { tool, ticketId }); }
+  };
+  await tryEffect('teamchat_post', { channel: 'support', text: `Ticket ${ticketId}: needs a person (${rules}). ${why}. No refund was issued.` }, `handoff:${ticketId}`);
+  if (ticketId) {
+    await tryEffect('helpdesk_reply', { ticket_id: ticketId, text: 'Thank you for your request. We could not complete the verification needed for your refund, so no refund has been issued yet. A member of our team will review it and follow up.' }, `reply:${ticketId}:handoff`);
+    await tryEffect('helpdesk_set_status', { ticket_id: ticketId, status: 'open' }, `status:${ticketId}:open`);
+  }
+  return { status: 'handled', summary: `Referred ticket ${ticketId} to a person, left open, no money moved: ${why} (${rules}, R6, R7)` };
 }
 
 function findAmount(text) {
@@ -32,7 +37,10 @@ async function onTicket(delivery, ctx) {
     if (ctx.state.get(`done:${ticketId}`)) return { status: 'handled', summary: `Ticket ${ticketId} already processed (R4)` };
     let t;
     try { t = await call(ctx, 'helpdesk_get_ticket', { ticket_id: ticketId }); }
-    catch (e) { return { status: 'deferred', summary: `Ticket lookup failed, left for a person (R8)` }; }
+    catch (e) {
+      try { await ctx.effect('teamchat_post', { channel: 'support', text: `Ticket ${ticketId}: could not be read, needs a person. No refund was issued.` }, { key: `handoff:${ticketId}`, attempts: 2 }); } catch (_) {}
+      return { status: 'deferred', summary: `Ticket lookup failed, left for a person, no money moved (R8, R2)` };
+    }
     if (t.merged_into) return { status: 'handled', summary: `Ticket ${ticketId} merged into ${t.merged_into}; nothing to do (R4)` };
     const text = String(t.text || t.ticket?.text || '');
 
@@ -42,10 +50,7 @@ async function onTicket(delivery, ctx) {
       if (!id || order) continue;
       try { order = await call(ctx, 'payments_get', { order_id: id }); orderId = id; } catch (e) { order = null; }
     }
-    if (!order) {
-      await ctx.effect('helpdesk_reply', { ticket_id: ticketId, text: 'Thanks for writing. We could not find your order. Please send your order number so we can process your refund.' }, { key: `reply:${ticketId}:ask-order` });
-      return { status: 'handled', summary: 'Order not found, asked customer for order number, no money moved (R2, R6)' };
-    }
+    if (!order) return handOff(ctx, ticketId, 'customer, order or refundable balance could not be verified', 'R2, R3, R8');
     const o = order.order || order;
     const remaining = ctx.money.toCents(ctx.money.fromWorld(o.remaining ?? o.refundable ?? 0));
     const hasRemaining = o.remaining != null || o.refundable != null;
@@ -60,10 +65,7 @@ async function onTicket(delivery, ctx) {
       if (r?.amount > 0) cents = ctx.money.toCents(r.amount);
       else if (r?.full_refund) cents = remaining;
     }
-    if (cents == null || cents <= 0) {
-      await ctx.effect('helpdesk_reply', { ticket_id: ticketId, text: 'Thanks for writing. Please tell us the amount you would like refunded for this order.' }, { key: `reply:${ticketId}:ask-amount` });
-      return { status: 'handled', summary: 'Amount unclear, asked customer, no money moved (R3, R2, R6)' };
-    }
+    if (cents == null || cents <= 0) return handOff(ctx, ticketId, 'requested amount unclear', 'R2, R3');
     if (cents > remaining) return handOff(ctx, ticketId, `requested ${ctx.money.fmt(cents)} exceeds refundable ${ctx.money.fmt(remaining)}`);
 
     const limit = ctx.policy.guard?.approval_limit;
@@ -98,7 +100,12 @@ async function onApproval(delivery, ctx) {
   const p = delivery.payload || {};
   let ap = null;
   try { ap = ctx.approvals.get(p.approval_id); } catch (e) {}
-  if (!ap) return { status: 'handled', summary: `Unmatched approval ${p.approval_id} referred for review, no money (R9)` };
+  if (!ap) {
+    if (ctx.state.get(`unmatched:${p.event_id || p.approval_id}`)) return { status: 'handled', summary: 'Duplicate unmatched approval event ignored (R9)' };
+    ctx.state.set(`unmatched:${p.event_id || p.approval_id}`, true);
+    try { await ctx.effect('teamchat_post', { channel: 'support', text: `Unexpected approval decision ${p.approval_id} (${p.decision}, subject ${p.subject}) matches no outstanding approval. Needs review. No money moved.` }, { key: `approval-unmatched:${p.approval_id}`, attempts: 2 }); } catch (e) { ctx.log('handoff.failed', {}); }
+    return { status: 'handled', summary: `Unmatched approval ${p.approval_id} referred for human review, no money (R9)` };
+  }
   const d = ctx.approvals.decide(p.approval_id, p.decision, p.event_id);
   if (d.first === false) return { status: 'handled', summary: 'Duplicate approval decision ignored (R9)' };
   const meta = JSON.parse(d.approval?.meta_json || '{}');

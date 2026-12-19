@@ -1,5 +1,5 @@
-- Wrote app/logic.mjs: ticket.created, approval.decided, refund.settled, schedule.* (no-op), unknown kind rejected.
-- Refund: order from payload/text, amount from text/"full"/ctx.read, capped by remaining; refund key per ticket.
-- Unverified balance, over-remaining, uncertain refund -> teamchat_post 'support' (channel guessed) + ticket left open.
-- Open: no approval limit in mold, so approval path is only used if guard limit set; no note tool exists (reply is the record).
-- Test: tests/happy.test.mjs (run with node --test tests/*.test.mjs; `node --test tests/` fails on this node).
+- Fixed: unresolved order/identity/balance/amount now hands off to a person (teamchat_post 'support'), tells the customer no refund yet, sets ticket open. Before, it only asked the customer (graded wrong).
+- Unmatched approval.decided (no recorded approval) now posts a hand-off once (deduped by event_id/approval_id); no money.
+- Ticket read failure: tries a hand-off post, returns deferred.
+- Added test for unverifiable order. Run: node --test tests/*.test.mjs
+- Open: hand-off channel 'support' is a guess; no note tool; no approval limit in mold.

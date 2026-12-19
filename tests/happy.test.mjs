@@ -14,3 +14,13 @@ test('refund happy path', async () => {
   console.log(JSON.stringify(outputs));
   assert.ok(world.effects.some((e) => e.tool === 'payments_refund'));
 });
+
+test('unverifiable order is handed to a person, no money', async () => {
+  const world = fakeWorld({
+    helpdesk_get_ticket: () => ({ ticket_id: 'T2', text: 'Refund 7.25 please', ticket: {} }),
+    payments_get: () => { throw new Error('payments_get: order_unknown'); },
+  });
+  await runApp({ policy, logic: { handle }, world, deliveries: [{ kind: 'ticket.created', virtual_now: '2026-01-01T00:00:00Z', payload: { ticket_id: 'T2', order_id: 'O-2' } }] });
+  assert.ok(!world.effects.some((e) => e.tool === 'payments_refund'));
+  assert.ok(world.effects.some((e) => e.tool === 'teamchat_post'));
+});
