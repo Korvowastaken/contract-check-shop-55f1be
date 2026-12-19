@@ -1,6 +1,5 @@
-- Round fix (R9): unmatched approval.decided (no recorded approval) is referred once to a person via teamchat_post 'support'; no money.
-- Dedup by event_id: state flag is set only after the post succeeded; a failed post answers deferred so a re-sent event retries.
-- Post text now names approval id, decision, subject, amount, event id and says no refund was issued.
+- R9: unmatched approval.decided (no recorded approval) is referred once to a person via teamchat_post; no money. Dedup by event_id (state flag set after a successful post; failed post answers deferred so a re-send retries).
+- This round: all hand-off posts now go through postToPerson, which tries 'support' then 'refund-approvals' (the channel known to exist in the contract) so a wrong channel guess cannot lose the referral.
 - Matched decisions: ctx.approvals.decide dedupes; refund pays exactly the recorded approved amount.
-- Added test for the unmatched, duplicated approval. Run: node --test tests/*.test.mjs (not `tests/`).
-- Open: hand-off channel 'support' is a guess; mold has no note tool, approval limit or channel.
+- Tests: node --test tests/*.test.mjs
+- Open: the mold names no hand-off channel, note tool, approval limit or approval channel; 'support' is still a guess.

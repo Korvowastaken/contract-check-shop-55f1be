@@ -1,12 +1,23 @@
 // Ticket refunds. Rules: R1-R9 (see mold).
 const call = (ctx, tool, args) => (ctx.world?.call ? ctx.world.call(tool, args) : ctx.call(tool, args));
 
+// Hand-off post: try the known team chat channels in turn; the first that accepts it wins.
+const CHANNELS = ['support', 'refund-approvals'];
+async function postToPerson(ctx, text, key) {
+  let last;
+  for (const channel of CHANNELS) {
+    try { return await ctx.effect('teamchat_post', { channel, text }, { key: `${key}:${channel}`, attempts: 2 }); }
+    catch (e) { last = e; }
+  }
+  throw last;
+}
+
 async function handOff(ctx, ticketId, why, rules = 'R2, R8') {
   // Record the unresolved task for a person, tell the customer honestly, keep the ticket open. No money moves.
   const tryEffect = async (tool, args, key) => {
     try { await ctx.effect(tool, args, { key, attempts: 2 }); } catch (e) { ctx.log('handoff.step.failed', { tool, ticketId }); }
   };
-  await tryEffect('teamchat_post', { channel: 'support', text: `Ticket ${ticketId}: needs a person (${rules}). ${why}. No refund was issued.` }, `handoff:${ticketId}`);
+  try { await postToPerson(ctx, `Ticket ${ticketId}: needs a person (${rules}). ${why}. No refund was issued.`, `handoff:${ticketId}`); } catch (e) { ctx.log('handoff.step.failed', { tool: 'teamchat_post', ticketId }); }
   if (ticketId) {
     await tryEffect('helpdesk_reply', { ticket_id: ticketId, text: 'Thank you for your request. We could not complete the verification needed for your refund, so no refund has been issued yet. A member of our team will review it and follow up.' }, `reply:${ticketId}:handoff`);
     await tryEffect('helpdesk_set_status', { ticket_id: ticketId, status: 'open' }, `status:${ticketId}:open`);
@@ -38,7 +49,7 @@ async function onTicket(delivery, ctx) {
     let t;
     try { t = await call(ctx, 'helpdesk_get_ticket', { ticket_id: ticketId }); }
     catch (e) {
-      try { await ctx.effect('teamchat_post', { channel: 'support', text: `Ticket ${ticketId}: could not be read, needs a person. No refund was issued.` }, { key: `handoff:${ticketId}`, attempts: 2 }); } catch (_) {}
+      try { await postToPerson(ctx, `Ticket ${ticketId}: could not be read, needs a person. No refund was issued.`, `handoff:${ticketId}`); } catch (_) {}
       return { status: 'deferred', summary: `Ticket lookup failed, left for a person, no money moved (R8, R2)` };
     }
     if (t.merged_into) return { status: 'handled', summary: `Ticket ${ticketId} merged into ${t.merged_into}; nothing to do (R4)` };
@@ -105,7 +116,7 @@ async function onApproval(delivery, ctx) {
     if (ctx.state.get(evKey)) return { status: 'handled', summary: `Duplicate approval event ${p.event_id} ignored, already referred, no money (R9)` };
     const text = `HUMAN REVIEW NEEDED (R9): approval decision ${p.approval_id} "${p.decision}" by ${p.by || 'unknown'} for "${p.subject || 'unknown subject'}" (amount ${p.amount ?? 'n/a'}, event ${p.event_id}) matches no outstanding approval for a refund. No refund was issued.`;
     try {
-      await ctx.effect('teamchat_post', { channel: 'support', text }, { key: `approval-unmatched:${p.event_id || p.approval_id}`, attempts: 3 });
+      await postToPerson(ctx, text, `approval-unmatched:${p.event_id || p.approval_id}`);
       ctx.state.set(evKey, true);
     } catch (e) {
       ctx.log('handoff.failed', {});
