@@ -1,0 +1,21 @@
+{
+  "mold_version": 1,
+  "parameters": {},
+  "guard": {
+    "approval_limit": null,
+    "money_tools": {}
+  },
+  "money_unit": "dollars",
+  "approval": {
+    "limit": null,
+    "inclusive_limit_needs_approval": false,
+    "channel": null,
+    "request_tool": null,
+    "decision_kind": "approval.decided"
+  },
+  "replies": {
+    "style": "Concise, polite, factual, and customer-facing. Explain the confirmed refund outcome or the information needed to resolve the request.",
+    "sign_off": null,
+    "cite_rules": false
+  }
+}
