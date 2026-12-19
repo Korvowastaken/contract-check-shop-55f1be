@@ -1,0 +1,5 @@
+- Wrote app/logic.mjs: ticket.created, approval.decided, refund.settled, schedule.* (no-op), unknown kind rejected.
+- Refund: order from payload/text, amount from text/"full"/ctx.read, capped by remaining; refund key per ticket.
+- Unverified balance, over-remaining, uncertain refund -> teamchat_post 'support' (channel guessed) + ticket left open.
+- Open: no approval limit in mold, so approval path is only used if guard limit set; no note tool exists (reply is the record).
+- Test: tests/happy.test.mjs (run with node --test tests/*.test.mjs; `node --test tests/` fails on this node).

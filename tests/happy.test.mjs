@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert';
+import { fakeWorld, runApp } from '../kit/testing.mjs';
+import { handle } from '../app/logic.mjs';
+import fs from 'node:fs';
+const policy = JSON.parse(fs.readFileSync(new URL('../app/policy.json', import.meta.url)));
+test('refund happy path', async () => {
+  const world = fakeWorld({
+    helpdesk_get_ticket: () => ({ ticket_id: 'T1', text: 'Please refund $5.00 on my order', ticket: {} }),
+    payments_get: () => ({ order_id: 'O-1', paid: 1000, remaining: 1000 }),
+    payments_refund: () => ({ status: 'completed' }),
+  });
+  const { outputs } = await runApp({ policy, logic: { handle }, world, deliveries: [{ kind: 'ticket.created', virtual_now: '2026-01-01T00:00:00Z', payload: { ticket_id: 'T1', order_id: 'O-1' } }] });
+  console.log(JSON.stringify(outputs));
+  assert.ok(world.effects.some((e) => e.tool === 'payments_refund'));
+});

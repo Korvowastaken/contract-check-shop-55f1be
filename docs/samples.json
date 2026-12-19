@@ -1,0 +1,183 @@
+{
+ "helpdesk_search": [
+  {
+   "args": {
+    "query": "probe-query"
+   },
+   "result": {
+    "ticket_ids": []
+   }
+  }
+ ],
+ "payments_get": [
+  {
+   "args": {
+    "order_id": "probe-order_id"
+   },
+   "error": "payments_get: order_unknown"
+  }
+ ],
+ "view": [
+  {
+   "args": {},
+   "result": {
+    "run": {
+     "now_ms": 0,
+     "clock": "09:00",
+     "duration_ms": 720000,
+     "deadline": "09:12",
+     "clock_origin": "2026-01-05T09:00:00Z",
+     "ended": false,
+     "end_reason": null,
+     "events": 9,
+     "ai_mode": "mcp_agent",
+     "phase": {
+      "id": "order",
+      "title": "Order and build",
+      "iteration": 1,
+      "clock": "frozen",
+      "terminal": false,
+      "entered_ms": 0,
+      "real_limit_s": 3600,
+      "deadline_passed": false,
+      "principals": [
+       "factory"
+      ],
+      "instances": [
+       "practice"
+      ],
+      "history": [
+       {
+        "phase": "order",
+        "title": "Order and build",
+        "iteration": 1,
+        "entered_seq": 2,
+        "entered_ms": 0,
+        "exited_ms": null,
+        "to": null
+       }
+      ]
+     }
+    },
+    "scenario": {
+     "id": "factory-contract-check",
+     "title": "Factory contract check",
+     "instruction_md": "**Contract check** (does not use a graded attempt). Sim Hours calls every tool of your harness once: `submit_order`, `order_status`, a normal `deliver`, the same request id twice, a change order, a de..."
+    },
+    "components": [
+     {
+      "id": "helpdesk",
+      "title": "Helpdesk",
+      "kind": "component",
+      "use": "software/helpdesk@1.0.0",
+      "faults": [],
+      "label": null,
+      "team": null,
+      "stat": null,
+      "config": [],
+      "layout": {
+       "col": 0,
+       "row": 0
+      }
+     },
+     {
+      "id": "payments",
+      "title": "Payments",
+      "kind": "component",
+      "use": "software/payments@1.0.0",
+      "faults": [
+       "brownout"
+      ],
+      "label": null,
+      "team": null,
+      "stat": null,
+      "config": [],
+      "layout": {
+       "col": 1,
+       "row": 0
+      }
+     }
+    ],
+    "connectors": [],
+    "evidence": [],
+    "inbox": [],
+    "personas": [
+     {
+      "id": "sam",
+      "display_name": "Sam · Shop owner",
+      "role": "shop-owner",
+      "suggested_questions": []
+     }
+    ],
+    "actions": [],
+    "mechanisms": [
+     {
+      "id": "backlog-from-traffic-spike",
+      "title": "Backlog from a traffic spike",
+      "kinds": [
+       "outbox",
+       "queue"
+      ],
+      "description": "A traffic spike outran processing capacity, so a backlog built up.",
+      "parent": "capacity-exhaustion"
+     },
+     {
+      "id": "breaker-stuck-open",
+      "title": "Circuit breaker stuck open",
+      "kinds": [
+       "worker"
+      ],
+      "description": "A circuit breaker tripped and never closed again, so calls are refused after the dependency recovered.",
+      "parent": "retry-and-timeout"
+     }
+    ],
+    "findings": [],
+    "report": {
+     "notes": {},
+     "hypotheses": [],
+     "conclusion": null
+    },
+    "transcript": [
+     {
+      "seq": 0,
+      "t_ms": 0,
+      "clock": "09:00",
+      "actor": "system",
+      "type": "run.started",
+      "text": "Run started",
+      "ai": false,
+      "persona_id": null,
+      "component_id": null
+     },
+     {
+      "seq": 1,
+      "t_ms": 0,
+      "clock": "09:00",
+      "actor": "system",
+      "type": "beat.fired",
+      "text": "Beat b-page",
+      "ai": false,
+      "persona_id": null,
+      "component_id": null
+     }
+    ]
+   }
+  }
+ ],
+ "helpdesk_get_ticket": [
+  {
+   "args": {
+    "ticket_id": "probe-ticket_id"
+   },
+   "error": "helpdesk_get_ticket: ticket_unknown"
+  }
+ ],
+ "teamchat_get_approval": [
+  {
+   "args": {
+    "approval_id": "probe-approval_id"
+   },
+   "error": "teamchat_get_approval: approval_unknown"
+  }
+ ]
+}
