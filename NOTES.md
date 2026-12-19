@@ -1,5 +1,5 @@
-- R9: unmatched approval.decided (no recorded approval) is referred once to a person via teamchat_post; no money. Dedup by event_id (state flag set after a successful post; failed post answers deferred so a re-send retries).
-- This round: all hand-off posts now go through postToPerson, which tries 'support' then 'refund-approvals' (the channel known to exist in the contract) so a wrong channel guess cannot lose the referral.
-- Matched decisions: ctx.approvals.decide dedupes; refund pays exactly the recorded approved amount.
-- Tests: node --test tests/*.test.mjs
-- Open: the mold names no hand-off channel, note tool, approval limit or approval channel; 'support' is still a guess.
+- R9: unmatched approval.decided is now also checked with teamchat_get_approval (read only) before the one-time referral via teamchat_post; no money; dedup by event_id.
+- Hand-off posts try 'support' then 'refund-approvals' (mold names no channel).
+- Matched decisions: ctx.approvals.decide dedupes; refund pays the recorded approved amount.
+- Tests: node --test tests/
+- Open: mold names no hand-off channel, approval limit or approval channel; 'support' is a guess.

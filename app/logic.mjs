@@ -114,7 +114,10 @@ async function onApproval(delivery, ctx) {
   if (!ap) {
     const evKey = `unmatched:${p.event_id || p.approval_id}`;
     if (ctx.state.get(evKey)) return { status: 'handled', summary: `Duplicate approval event ${p.event_id} ignored, already referred, no money (R9)` };
-    const text = `HUMAN REVIEW NEEDED (R9): approval decision ${p.approval_id} "${p.decision}" by ${p.by || 'unknown'} for "${p.subject || 'unknown subject'}" (amount ${p.amount ?? 'n/a'}, event ${p.event_id}) matches no outstanding approval for a refund. No refund was issued.`;
+    // Confirm with the team chat that the approval is really unknown to us (read only).
+    let seen = 'not found in team chat';
+    try { const rec = await call(ctx, 'teamchat_get_approval', { approval_id: p.approval_id }); const r = rec?.approval || rec; seen = `team chat shows status ${r?.status ?? 'unknown'}, but the app never requested it`; } catch (e) {}
+    const text = `HUMAN REVIEW NEEDED (R9): approval decision ${p.approval_id} "${p.decision}" by ${p.by || 'unknown'} for "${p.subject || 'unknown subject'}" (amount ${p.amount ?? 'n/a'}, event ${p.event_id}) matches no outstanding approval for a refund (${seen}). No refund was issued.`;
     try {
       await postToPerson(ctx, text, `approval-unmatched:${p.event_id || p.approval_id}`);
       ctx.state.set(evKey, true);
